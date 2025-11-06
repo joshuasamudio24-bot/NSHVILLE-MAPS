@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="./resources/ol.css">
+        <link rel="stylesheet" href="resources/fontawesome-all.min.css">
+        <link href="resources/photon-geocoder-autocomplete.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="./resources/ol-layerswitcher.css">
+        <link rel="stylesheet" href="./resources/qgis2web.css">
+        <style>
+        html, body {
+            background-color: #ffffff;
+        }
+        .ol-control > * {
+            background-color: #f8f8f8!important;
+            color: #444444!important;
+            border-radius: 0px;
+        }
+        .ol-attribution a, .gcd-gl-input::placeholder, .search-layer-input-search::placeholder {
+            color: #444444!important;
+        }
+        .search-layer-input-search {
+            background-color: #f8f8f8!important;
+        }
+        .ol-control > *:focus, .ol-control >*:hover {
+            background-color: rgba(248, 248, 248, 0.7)!important;
+        } 
+        .ol-control {
+            background-color: rgba(255,255,255,.4) !important;
+            padding: 2px !important;
+        } 
+        </style>
+
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* Street View Panorama Container */
+        #street-view-panorama {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 400px;
+            z-index: 1003;
+            background: #fff;
+            display: none;
+            border-top: 4px solid #FAF9F6;
+            box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        /* Close Button Styles */
+        #close-street-view {
+            position: absolute;
+            bottom: 420px;
+            left: 10px;
+            z-index: 1004;
+            padding: 8px 12px;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            display: none;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        /* Hover Effect for Close Button */
+        #close-street-view:hover {
+            background-color: #c82333;
+        }
+
+        /* Pegman Icon Styles */
+        #street-view-icon {
+            position: fixed !important;
+            top: 850px !important;
+            left: 20px !important;
+            z-index: 1002 !important;
+            cursor: grab !important;
+            width: 40px !important;
+            height: 40px !important;
+            transition: transform 0.03s ease;
+            transform: translate(0px, 0px);
+        }
+
+        #street-view-icon.dragging {
+            cursor: grabbing;
+            opacity: 0.8;
+        }
+
+        #gmap-coverage {
+            pointer-events: none;
+        }
+
+        /* Try hiding the Google Maps base tile layer */
+        #gmap-coverage .gm-style > div:first-child {
+            opacity: 0 !important;
+        }
+
+        .popup {
+            font-family: Arial, sans-serif;
+            color: #333;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            padding: 0;
+        }
+
+        .popup .header {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 0;
+            line-height: 1.2;
+            color: #333;
+        }
+
+        .popup p {
+            font-size: 14px;
+            margin: 0;
+            line-height: 1.2;
+            background: transparent;
+        }
+
+        .popup p strong {
+            font-size: 14px;
+        }
+
+        .popup table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 5px;
+            background: transparent;
+        }
+
+        .popup th, .popup td {
+            border: 1px solid #ddd;
+            padding: 6px;
+            text-align: left;
+            font-size: 12px;
+            line-height: 1.2;
+            background: #fafafa;
+        }
+
+        .popup th {
+            background-color: #4CAF50;
+            color: #FFF;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .popup tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        </style>
+        <title>Nashville Map</title>
+    </head>
+    <body>
+        <!-- Load Google Maps JavaScript API with Places library and Geometry -->
+        <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC9b66RtsjMvLfvEoyH9VtxSnqnbRRfnfc&libraries=places,geometry"></script>
+
+        <div id="map">
+            <div id="popup" class="ol-popup">
+                <a href="#" id="popup-closer" class="ol-popup-closer"></a>
+                <div id="popup-content"></div>
+            </div>
+        </div>
+
+        <!-- Street View Panorama Container -->
+        <div id="street-view-panorama" style="width: 100%; height: 720px; display: none; position: absolute; bottom: 0; left: 0; z-index: 1003;"></div>
+        
+        <!-- Close Street View Button -->
+        <button id="close-street-view" style="position: absolute; bottom: 680px; left: 46%; z-index: 1004; display: none;">Close Street View</button>
+       
+        <!-- Pegman Icon for Street View -->
+        <div id="street-view-icon" title="Drag to Street View" style="position: absolute; top: 850px; left: 25px; z-index: 1002; cursor: grab;">
+            <img src="streetview/pegman.png" alt="Street View" width="40" height="40">
+        </div>
+
+        <!-- Google Maps Coverage Layer -->
+        <div id="gmap-coverage" style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:none; z-index:999;"></div>
+        
+        <script src="resources/qgis2web_expressions.js"></script>
+        <script src="./resources/functions.js"></script>
+        <script src="./resources/ol.js"></script>
+        <script src="./resources/ol-layerswitcher.js"></script>
+        <script src="resources/photon-geocoder-autocomplete.min.js"></script>
+        <script src="layers/Parcels_2.js"></script>
+        <script src="layers/Zoning_3.js"></script>
+        <script src="layers/FORSALETODAY_4.js"></script>
+        <script src="styles/Parcels_2_style.js"></script>
+        <script src="styles/Zoning_3_style.js"></script>
+        <script src="styles/FORSALETODAY_4_style.js"></script>
+        <script src="./layers/layers.js" type="text/javascript"></script> 
+        <script src="./resources/Autolinker.min.js"></script>
+        <script src="./resources/qgis2web.js"></script>
+
+        <!-- Street View Scripts -->
+        <script src="streetview/streetview.js"></script>
+        <script src="streetview/streethighlights.js"></script>
+    </body>
+</html>
